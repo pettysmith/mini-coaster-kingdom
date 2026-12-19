@@ -16,4 +16,6 @@ icon=('<link rel="apple-touch-icon" href="data:image/png;base64,%s">\n<link rel=
 t=t.replace('<!--ICON-->',icon)
 os.makedirs('dist',exist_ok=True)
 open('dist/teile-test.html' if TT else '../index.html','w').write(t)
+# Service Worker für Offline-Betrieb liegt neben index.html
+if not TT: open('../sw.js','w').write(open('sw.js').read())
 print(len(t)//1024,'KB',len(lv),'Level',len(pool),'Pool')

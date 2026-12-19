@@ -10,7 +10,7 @@ Isometrisches Achterbahn-Puzzle für den Browser. Quellen in `hb4/`, gebaut zu e
 
 ## Befehle
 - `npm install` (einmalig), bauen: `cd hb4 && python3 build.py` → `../index.html` (wird committet, GitHub Pages).
-- Tests in `hb4/`: `phystest.js` (ohne Browser), `test3.js` (alle Level), `test2.js` (Menü, Zufall), `stalltest.js`, `teiletest.js` (vorher `python3 build.py teile`), `tipptest.js`, `rundetest.js`, `reaktiontest.js`, `kreuztest.js`, `abzeichentest.js`, `randtest.js`, `soundtest.js`, `musiktest.js`. Bildbögen: `figurtest.js`, `loopsicht.js`, `corksheet.js`. Ausgabe in `hb4/out/`.
+- Tests in `hb4/`: `phystest.js` (ohne Browser), `test3.js` (alle Level), `test2.js` (Menü, Zufall), `stalltest.js`, `teiletest.js` (vorher `python3 build.py teile`), `tipptest.js`, `rundetest.js`, `reaktiontest.js`, `kreuztest.js`, `abzeichentest.js`, `randtest.js`, `offlinetest.js`, `soundtest.js`, `musiktest.js`. Bildbögen: `figurtest.js`, `loopsicht.js`, `corksheet.js`. Ausgabe in `hb4/out/`.
 - Level neu erzeugen: `node phase2.js k3-2`, danach `node addsols.js`.
 
 ## Aufbau
@@ -28,9 +28,10 @@ Isometrisches Achterbahn-Puzzle für den Browser. Quellen in `hb4/`, gebaut zu e
 - Texte: ganze Sätze, kein Slogan im Menü, „generiert“ statt „erzeugt“.
 - Kreuzungen erst mit eigenen neuen Leveln freischalten (`cross:true`).
 - Steuerung bleibt bis zu einem möglichen Handheld-Port unverändert.
+- Offline: `hb4/sw.js` (wird beim Bauen nach `../sw.js` kopiert) speichert die Seite; Antwort aus dem Speicher, Aktualisierung still im Hintergrund, keine Hinweise im Spiel. Nur über http/https (GitHub Pages), nicht im claude.ai-Artifact. Test: `offlinetest.js`.
 
 ## Offen
-- iPhone: zusätzlicher Abstand oben (24 px bei Notch) auf echtem Gerät prüfen.
+- iPhone: zusätzlicher Abstand oben (24 px bei Notch) und Offline-Start auf echtem Gerät prüfen.
 - Ideen: Level mit Kreuzung, Steilabfahrt, Tunnel, Level des Tages.
 - Senioren-Gruppe ist mit den aktuellen Teilen nicht lösbar.
 - `pool.json` hat keinen Generator mehr.

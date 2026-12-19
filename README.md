@@ -24,7 +24,7 @@ Das Projekt ist ein privates Hobby- und Lernprojekt. Es ist **nicht kommerziell*
 
 ## Spielen
 
-`index.html` herunterladen und im Browser öffnen – oder, sofern GitHub Pages für dieses Repository aktiviert ist, unter `https://lepettre.github.io/mini-coaster-kingdom/` spielen. Auf dem iPhone lässt sich die Seite über „Zum Home-Bildschirm“ wie eine App ablegen.
+`index.html` herunterladen und im Browser öffnen – oder, sofern GitHub Pages für dieses Repository aktiviert ist, unter `https://lepettre.github.io/mini-coaster-kingdom/` spielen. Auf dem iPhone lässt sich die Seite über „Zum Home-Bildschirm“ wie eine App ablegen. Nach dem ersten Öffnen über GitHub Pages läuft das Spiel auch offline und im Flugmodus; neue Fassungen werden still im Hintergrund geladen und gelten beim nächsten Start.
 
 ## Rechtliches
 
@@ -49,7 +49,7 @@ Das Projekt ist ein privates Hobby- und Lernprojekt. Es ist **nicht kommerziell*
 | `hb4/phase2.js`, `varianz.js`, `layouts.js`, `addsols.js` | Erzeugen der festen Level und ihrer Musterlösungen (Node) |
 | `hb4/levels24.json`, `pool.json` | Leveldaten, fester Vorrat an Zufallsleveln (Rückfall) |
 | `hb4/station_*.json` | fertige Stationsgrafiken der 4 Landschaften |
-| `hb4/build.py` | setzt alles zu `index.html` zusammen |
+| `hb4/build.py` | setzt alles zu `index.html` zusammen und legt `sw.js` (Offline-Speicher) daneben |
 | `hb4/*test*.js` | Tests (Browser per Puppeteer; `phystest.js` reines Node) |
 | `icons/` | Icon-Generator |
 
