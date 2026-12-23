@@ -24,7 +24,7 @@ Das Projekt ist ein privates Hobby- und Lernprojekt. Es ist **nicht kommerziell*
 
 ## Spielen
 
-`index.html` herunterladen und im Browser öffnen – oder, sofern GitHub Pages für dieses Repository aktiviert ist, unter `https://lepettre.github.io/mini-coaster-kingdom/` spielen. Auf dem iPhone lässt sich die Seite über „Zum Home-Bildschirm“ wie eine App ablegen. Nach dem ersten Öffnen über GitHub Pages läuft das Spiel auch offline und im Flugmodus; neue Fassungen werden still im Hintergrund geladen und gelten beim nächsten Start.
+`index.html` herunterladen und im Browser öffnen – oder, sofern GitHub Pages für dieses Repository aktiviert ist, unter `https://pettysmith.github.io/mini-coaster-kingdom/` spielen. Auf dem iPhone lässt sich die Seite über „Zum Home-Bildschirm“ wie eine App ablegen. Nach dem ersten Öffnen über GitHub Pages läuft das Spiel auch offline und im Flugmodus; neue Fassungen werden still im Hintergrund geladen und gelten beim nächsten Start.
 
 ## Rechtliches
 
