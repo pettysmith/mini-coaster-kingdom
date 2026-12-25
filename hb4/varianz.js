@@ -1,6 +1,6 @@
 // Hilfsfunktionen für phase2.js: Zufallsweg, Hindernis-Schablonen, Flaggen auf einer bekannten Lösungsstrecke, Textbrett.
 const HB=require('./logic.js');const fs=require('fs');const LAY=require('./layouts.js');
-const LV=JSON.parse(fs.readFileSync('levels24.json'));
+const LV=JSON.parse(fs.readFileSync('levels.json'));
 const D4=[[1,0],[0,1],[-1,0],[0,-1]],key=(i,j)=>i+','+j;
 
 // ---- Hindernis-Schablonen (Kachel-Offsets), werden gedreht/gespiegelt ----

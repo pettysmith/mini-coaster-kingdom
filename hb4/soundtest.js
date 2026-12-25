@@ -1,6 +1,6 @@
 // Ton prüfen: Hörprobe als WAV rendern (out/hoerprobe.wav) und im Spiel Ton einschalten + eine Fahrt mit Geräuschen
 const chromium=require('@sparticuz/chromium').default||require('@sparticuz/chromium');const puppeteer=require('puppeteer-core');const fs=require('fs');const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const HB=require('./logic.js');const LV=JSON.parse(fs.readFileSync('levels24.json'));
+const HB=require('./logic.js');const LV=JSON.parse(fs.readFileSync('levels.json'));
 (async()=>{const b=await puppeteer.launch({args:[...chromium.args,'--no-sandbox','--autoplay-policy=no-user-gesture-required'],executablePath:await chromium.executablePath(),headless:'shell'});
  const p=await b.newPage();await p.setViewport({width:390,height:844,deviceScaleFactor:1});const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
  await p.goto('file://'+require('path').resolve('../index.html'));await sleep(1000);const ev=(f,...a)=>p.evaluate(f,...a);

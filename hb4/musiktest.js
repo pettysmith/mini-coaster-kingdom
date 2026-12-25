@@ -1,6 +1,6 @@
 // prüft: nach dem Wechsel Bauen->Fahrt und Fahrt->Ergebnis klingt nur noch ein Stück (alter Kanal stumm)
 const chromium=require('@sparticuz/chromium').default||require('@sparticuz/chromium');const puppeteer=require('puppeteer-core');const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const HB=require('./logic.js');const LV=JSON.parse(require('fs').readFileSync('levels24.json'));
+const HB=require('./logic.js');const LV=JSON.parse(require('fs').readFileSync('levels.json'));
 (async()=>{const b=await puppeteer.launch({args:[...chromium.args,'--no-sandbox','--autoplay-policy=no-user-gesture-required'],executablePath:await chromium.executablePath(),headless:'shell'});const p=await b.newPage();await p.setViewport({width:390,height:844});const errs=[];p.on('pageerror',e=>errs.push(e.message));
 // Analyser hinter dem Musik-Ausgang: misst Pegel; zusätzlich zählen wir die verbundenen Stück-Kanäle
 await p.evaluateOnNewDocument(()=>{window.__bus=[];const A=window.AudioContext;window.AudioContext=function(){const c=new A();const g=c.createGain.bind(c);c.createGain=()=>{const x=g();const cn=x.connect.bind(x),dc=x.disconnect.bind(x);x.connect=(d,...r)=>{x.__to=d;return cn(d,...r)};x.disconnect=(...r)=>{x.__off=1;return dc(...r)};window.__bus.push(x);return x};return c}});

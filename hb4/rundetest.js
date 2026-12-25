@@ -6,7 +6,7 @@ const puppeteer=require('puppeteer-core');const sleep=ms=>new Promise(r=>setTime
  await page.goto('file://'+require('path').resolve('../index.html'));await sleep(1300);const ev=(f,...a)=>page.evaluate(f,...a);
  const tap=async id=>{let h=null;for(let k=0;k<50&&!h;k++){await sleep(100);h=(await ev(()=>window.__hb.hits())).find(x=>x.id===id)}if(!h)throw new Error('no hit '+id);await page.mouse.click((h.x+h.w/2)*2,(h.y+h.h/2)*2);await sleep(250)};
  const fail=[];
- await ev(()=>{window.__hb.lvl(0);window.__hb.close()});await sleep(400);
+ await ev(()=>{window.__tempo=3;window.__hb.lvl(0);window.__hb.close()});await sleep(400);
  await ev(()=>{const L=window.__hb.get();window.__hb.place(LEVELS[0].sols[0])});await tap('go');
  for(let k=0;k<300;k++){await sleep(150);if((await ev(()=>window.__hb.get().overlay))==='result')break}
  const s=[];for(let k=0;k<40;k++){await sleep(250);s.push(await ev(()=>{const h=window.__hb.get();return{m:h.mode,o:h.overlay,s:h.rideS}}))}

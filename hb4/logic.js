@@ -39,14 +39,12 @@
   // Splash (W) darf auf Teichfelder, alles andere nicht
   function occupied(run, i, j, water) { return run.track.some(p => p.i === i && p.j === j) || run.blocked.some(p => p.i === i && p.j === j && !(water && run.pond && run.pond.has(i + ',' + j))); }
 
-  // Kreuzung: eine flache Gerade darf rechtwinklig über oder unter genau eine andere flache Gerade, mit mindestens 2 Ebenen Abstand
+  // Kreuzung (nur Level mit cross:true, dort Pflicht): eine Gerade am Boden darf rechtwinklig unter genau einer
+  // flachen Geraden hindurch, die mindestens 3 Ebenen höher liegt
   function crossOK(run, K, h, i, j, dir) {
-    if (K.type !== 'G' || !(run.level && run.level.cross)) return false;
-    const here = run.track.filter(p => p.i === i && p.j === j).concat(run.ret.filter(p => p.i === i && p.j === j));
-    if (here.length !== 1) return false; const o = here[0];
-    if (o.type !== 'G' || o.z0 !== o.z1 || o.din % 2 === dir % 2 || Math.abs(o.z0 - h.z) < 2) return false;
-    const isRet = run.ret.some(p => p.i === i && p.j === j);
-    return !run.blocked.some(b => b.i === i && b.j === j) || isRet && run.blocked.filter(b => b.i === i && b.j === j).length === 1;
+    if (K.type !== 'G' || h.z !== 0 || !(run.level && run.level.cross) || run.blocked.some(b => b.i === i && b.j === j)) return false;
+    const here = run.track.filter(p => p.i === i && p.j === j); if (here.length !== 1) return false; const o = here[0];
+    return o.type === 'G' && o.z0 === o.z1 && o.z0 >= 3 && o.din % 2 !== dir % 2;
   }
   function ghost(run, kind) {
     const K = KINDS[kind], h = run.head, n = run.n;
@@ -116,8 +114,8 @@
       const mid = T >= lo + (hi - lo) * .2 && T <= hi - (hi - lo) * .2 && Nn <= gr.n * .7 && why === '';
       return { id: gr.id, name: gr.name, col: gr.col, ok: why === '', mid: gr.t[1] >= 99 ? (why === '' && T >= lo * 1.1 && Nn <= gr.n * .7) : mid, why };
     });
-    const fl = (run.flags || []).length, fh = flagsHit(run);
-    return { res, ready: ready(run), success: ready(run) && res.every(r => r.ok) && !run.stall && fh === fl, centered: res.every(r => r.mid), flags: { n: fl, hit: fh } };
+    const fl = (run.flags || []).length, fh = flagsHit(run), xn = !!(run.level && run.level.cross), xh = run.track.some(p => p.cross);
+    return { res, ready: ready(run), success: ready(run) && res.every(r => r.ok) && !run.stall && fh === fl && (!xn || xh), centered: res.every(r => r.mid), flags: { n: fl, hit: fh }, cross: { need: xn, hit: xh } };
   }
   function stars(run, par) { const j = judge(run); if (!j.success) return 0; let s = 1; if (j.centered) s = 2; if (j.centered && run.placed <= par) s = 3; return s; }
   function clone(r) { return Object.assign({}, r, { track: r.track.slice(), head: Object.assign({}, r.head), inv: Object.assign({}, r.inv), hist: r.hist.slice() }); }

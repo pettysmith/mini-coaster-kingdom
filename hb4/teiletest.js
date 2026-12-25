@@ -6,10 +6,11 @@ const puppeteer=require('puppeteer-core');const sleep=ms=>new Promise(r=>setTime
  await page.goto('file://'+require('path').resolve('dist/teile-test.html'));await sleep(1200);const ev=(f,...a)=>page.evaluate(f,...a);
  await ev(()=>{window.__hb.lvl(0);window.__hb.close()});await sleep(500);await page.screenshot({path:'out/teile_baufenster.png'});
  await ev(()=>window.__hb.place('HVRCBRBBGRWL'));await sleep(500);const placed=await ev(()=>window.__hb.get().run.placed);await page.screenshot({path:'out/teile_strecke.png'});
- await ev(()=>window.__hb.go());const seen={};let ok=false;
+ await ev(()=>{window.__tempo=2;window.__log={ty:{},sym:{}};window.__hb.go()});const seen={};let ok=false;
  for(let k=0;k<400;k++){await sleep(50);const g=await ev(()=>{const h=window.__hb.get();return{ty:h.rideTy,o:h.overlay}});
   if(g.ty&&'HVCW'.includes(g.ty)&&!seen[g.ty]){seen[g.ty]=1;await page.screenshot({path:'out/teile_fahrt_'+g.ty+'.png',clip:{x:0,y:90,width:390,height:420}})}
   if(g.o==='result'){ok=true;break}}
+ const bef=await ev(()=>Object.keys(window.__log.ty));'HVCW'.split('').forEach(k=>{if(bef.includes(k))seen[k]=1});
  const r=ok?await ev(()=>{const h=window.__hb.get().result;return{st:h.st,ok:h.j.success,flags:h.j.flags}}):null;
  console.log('gebaut',placed,'von 12 | befahren',Object.keys(seen).sort().join(''),'| Ergebnis',JSON.stringify(r),'| errors',errs.join('|')||'none');
  await browser.close();if(placed!==12||Object.keys(seen).length<4||!r||!r.ok||errs.length)process.exit(1)})();

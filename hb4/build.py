@@ -2,8 +2,8 @@ import json,os,sys,base64
 # python3 build.py teile -> dist/teile-test.html mit dem Testlevel aus teile_test.json
 TT=len(sys.argv)>1 and sys.argv[1]=='teile'
 t=open('template.html').read()
-t=t.replace('/*LOGIC*/',open('logic.js').read()).replace('/*GENB*/',open('genb.js').read()).replace('/*RENDER*/',open('render.js').read()).replace('/*UI*/',open('ui.js').read()).replace('/*SOUND*/',open('sound.js').read())
-lv=json.load(open('teile_test.json' if TT else 'levels24.json'))
+t=t.replace('/*LOGIC*/',open('logic.js').read()).replace('/*GENB*/',open('genb.js').read()).replace('/*RENDER*/',open('render.js').read()).replace('/*UI*/',open('ui.js').read()).replace('/*SOUND*/',open('sound.js').read()).replace('/*FX*/',open('fx.js').read()).replace('/*PARK*/',open('park.js').read()).replace('/*PARKUI*/',open('parkui.js').read())
+lv=json.load(open('teile_test.json' if TT else 'levels.json'))
 t=t.replace('/*LEVELS*/[]',json.dumps(lv,separators=(',',':'),ensure_ascii=False))
 pool=json.load(open('pool.json')) if os.path.exists('pool.json') else []
 t=t.replace('/*POOL*/[]',json.dumps(pool,separators=(',',':')))

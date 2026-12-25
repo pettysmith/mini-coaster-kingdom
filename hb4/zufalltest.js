@@ -1,5 +1,5 @@
 // Zufallsgenerator ohne Browser messen: node zufalltest.js 24  (= alle Level freigespielt; SPECS wie in template.html)
-globalThis.HB=require('./logic.js');require('./genb.js');const LV=JSON.parse(require('fs').readFileSync('levels24.json'));
+globalThis.HB=require('./logic.js');require('./genb.js');const LV=JSON.parse(require('fs').readFileSync('levels.json'));
 const SPECS=[{min:8,max:12,groups:[['kids'],['fam']],loop:'no',extras:1,pond:[4,6],maxSol:100,flags:0},{min:10,max:14,groups:[['fam'],['teens']],loop:'allow',extras:1,pond:[4,6],maxSol:60,flags:1},{min:12,max:17,groups:[['teens'],['fans']],loop:'allow',extras:2,pond:[4,6],maxSol:30,budget:15000,flags:2}];
 const upto=+process.argv[2];const U=LV.slice(0,upto);const seen=new Set(),bases=[];U.forEach(l=>{const k=l.n+'|'+l.station+'|'+JSON.stringify(l.ret);if(!seen.has(k)){seen.add(k);bases.push(l)}});
 const kinds=[...new Set(['G','L','R','A','B'].concat(...U.map(l=>Object.keys(l.inv))))];const flags=Math.max(0,...U.map(l=>(l.flags||[]).length));

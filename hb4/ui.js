@@ -32,6 +32,14 @@
   }
   function textW(str) { let w = 0; for (const ch of str) w += (F[ch] && F[ch].adv) || 6; return w - 1; }
 
+  // Rasterschleier für gesperrte Knöpfe, je Größe einmal gezeichnet
+  const dcache = {};
+  function dimCanvas(w, h) {
+    const key = w + 'x' + h; if (dcache[key]) return dcache[key];
+    const cv = document.createElement('canvas'); cv.width = w * U; cv.height = h * U; const g = cv.getContext('2d'); g.fillStyle = C.btn;
+    for (let y = 1; y < h - 1; y++) for (let x = 1 + (y & 1); x < w - 1; x += 2) g.fillRect(x * U, y * U, U, U);
+    return dcache[key] = cv;
+  }
   function make(ctx) {
     const hits = []; let pressed = null;
     const fr = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(x * U, y * U, w * U, h * U); };
@@ -46,7 +54,7 @@
       bevel(x, y, w, h, down || sel ? C.btnP : C.btn, down || sel ? C.lo : C.hi, down || sel ? C.hi : C.lo);
       if (sel) { fr(x + 2, y + 2, w - 4, 1, C.yel); fr(x + 2, y + h - 3, w - 4, 1, C.yel); fr(x + 2, y + 2, 1, h - 4, C.yel); fr(x + w - 3, y + 2, 1, h - 4, C.yel); }
       if (o.draw) o.draw(x + (down ? 1 : 0), y + (down ? 1 : 0), w, h, !!o.disabled);
-      if (o.disabled && o.dim) for (let yy = y + 1; yy < y + h - 1; yy++) for (let xx = x + 1 + (yy & 1); xx < x + w - 1; xx += 2) px(xx, yy, C.btn);
+      if (o.disabled && o.dim) ctx.drawImage(dimCanvas(w, h), x * U, y * U);
       if (!o.disabled && o.fn) hits.push({ id, x, y, w, h, fn: o.fn });
     }
     function begin() { hits.length = 0; }

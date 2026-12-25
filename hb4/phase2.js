@@ -1,11 +1,11 @@
-// Varianz-Paket, Phase 2: erzeugt die Level ab 1-4 neu und schreibt sie in levels24.json (1-1 bis 1-3 bleiben).
+// Varianz-Paket, Phase 2: erzeugt die Level ab 1-4 neu und schreibt sie in levels.json (1-1 bis 1-3 bleiben).
 // Baukasten je Level: Grundriss (P1–P4), Gästegruppe(n), Pflicht-Teile, Hindernis-Schablone, Zahl der Flaggen.
 // Walk mit kleinem Budget liefert eine bekannte Lösung, ein Solver-Lauf prüft Lösungszahl und Par.
 // Aufruf: node phase2.js            -> alle Level
-//         node phase2.js k2-4 k3-1   -> nur diese (Rest bleibt wie in levels24.json)
+//         node phase2.js k2-4 k3-1   -> nur diese (Rest bleibt wie in levels.json)
 const HB=require('./logic.js');const fs=require('fs');const LAY=require('./layouts.js');
 const V=require('./varianz.js');
-const LV=JSON.parse(fs.readFileSync('levels24.json'));
+const LV=JSON.parse(fs.readFileSync('levels.json'));
 const D4=[[1,0],[0,1],[-1,0],[0,-1]],key=(i,j)=>i+','+j;
 
 // id: [Grundriss, Gruppen, Pflicht-Teile, Hindernis, Flaggen, min, max, Looping erlaubt]
@@ -87,5 +87,5 @@ for(let k=3;k<LV.length;k++){const old=LV[k];if(only.length&&!only.includes(old.
   const l=Object.assign({},o.l,keep);delete l.groups_;out[k]=l;
   console.log(old.id.padEnd(5),old.name.padEnd(16),o.P,l.groups.join('+').padEnd(10),'Teile',JSON.stringify(l.inv),'Flaggen',l.flags.length,'Lösungen',o.n,'(zentr.',o.cen+')','Par',l.par,'Bsp',o.ex,((Date.now()-t1)/1000).toFixed(0)+'s');
   console.log(V.board(l,o.ex));
-  fs.writeFileSync('levels24.json',JSON.stringify(out))}
+  fs.writeFileSync('levels.json',JSON.stringify(out))}
 console.log('fertig in',((Date.now()-t0)/1000).toFixed(0),'s');

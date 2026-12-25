@@ -1,0 +1,20 @@
+// Park, Freischaltungen, Wagenfarbe, Rekorde, Tageszeiten, Aufsetzen neuer Teile
+const chromium=require('@sparticuz/chromium').default||require('@sparticuz/chromium');const puppeteer=require('puppeteer-core');const sleep=ms=>new Promise(r=>setTimeout(r,ms));const P=require('./park.js');
+(async()=>{const browser=await puppeteer.launch({args:[...chromium.args,'--no-sandbox'],executablePath:await chromium.executablePath(),headless:'shell'});const fail=[],errs=[];
+ const page=await browser.newPage();await page.setViewport({width:390,height:844,deviceScaleFactor:1});page.on('pageerror',e=>errs.push(e.message));const url='file://'+require('path').resolve('../index.html');const ev=(f,...a)=>page.evaluate(f,...a);
+ const start=async st=>{await page.goto(url);await ev(st=>{const o={v:2,help:1,seen:['P','H','V','W','C','F','X'],s:{}};for(let k=0;k<30;k++)o.s['k'+(Math.floor(k/6)+1)+'-'+(k%6+1)]=Math.max(0,Math.min(3,st-k*3));localStorage.setItem('hb4',JSON.stringify(o))},st);await page.goto(url);await sleep(1200)};
+ const tap=async id=>{let h=null;for(let k=0;k<40&&!h;k++){await sleep(100);h=(await ev(()=>window.__hb.hits())).find(x=>x.id===id)}if(!h)throw new Error('Knopf fehlt: '+id);await page.mouse.click(h.x*2+h.w,h.y*2+h.h);await sleep(300)};
+ // Orte der Bauten: im Park, nicht doppelt, nicht auf Promenade oder Strecke
+ const orte=P.objekte(90).map(o=>o.i+','+o.j);if(new Set(orte).size!==orte.length)fail.push('Bauten doppelt auf einem Feld');
+ for(const st of [30,90]){const l=require('./levels.json')[P.hat(st,'bahn')?2:0],V=require('./varianz.js'),t=new Set(V.tilesOf(l,l.sols[0]).map(q=>q.join()));P.objekte(st).forEach(o=>{if(t.has(o.i+','+o.j)||o.j===8||o.i>9||o.j>9||V.reserved(l).has(o.i+','+o.j))fail.push(st+': '+o.kind+' steht im Weg')})}
+ await start(2);await ev(()=>{window.__hb.lvl(1);window.__hb.close()});await sleep(200);await ev(()=>{window.__hb.press('G');window.__hb.build()});const a0=await ev(()=>window.__hb.park().anim);if(!a0)fail.push('Aufsetzen fehlt');await sleep(1200);if(await ev(()=>window.__hb.park().anim))fail.push('Aufsetzen endet nicht');
+ const vorher=await ev(()=>window.__hb.get().run.placed);await tap('menu');await tap('mpark');let p=await ev(()=>window.__hb.park());if(p.mode!=='park'||p.n!==0)fail.push('Park mit 2 Sternen: '+JSON.stringify(p));
+ const s0=await ev(()=>window.__hb.get().rideS);await sleep(900);if(await ev(()=>window.__hb.get().rideS)===s0)fail.push('Zug im Park steht');
+ await tap('pziele');await tap('zzu');await tap('pzu');const nach=await ev(()=>({p:window.__hb.get().run.placed,o:window.__hb.get().overlay,l:window.__hb.st().mode}));if(nach.p!==vorher||nach.o!=='menu'||nach.l!=='build')fail.push('Rückkehr aus dem Park: '+JSON.stringify(nach));
+ // Freischaltung und Rekord nach einer Fahrt
+ await ev(()=>{window.__tempo=5;window.__hb.lvl(1);window.__hb.close();window.__hb.place(LEVELS[1].sols[0]);window.__hb.go()});let ok=false;for(let k=0;k<200&&!ok;k++){await sleep(100);ok=await ev(()=>window.__hb.get().overlay==='result')}
+ const e=await ev(()=>({rek:window.__hb.rek(),t:window.__hb.badges().toast,n:window.__hb.park().n,fx:window.__hb.park().fx}));if(!ok||!e.rek['k1-2']||!(e.rek['k1-2'].p>0))fail.push('Rekord fehlt');if(e.n!==1||!e.t.some(x=>/Park/.test(x)))fail.push('Freischaltung fehlt '+JSON.stringify(e));
+ await start(60);await ev(()=>window.__hb.park1());await sleep(500);await tap('wfblau');if(await ev(()=>JSON.parse(localStorage.getItem('hb4')).wagen)!=='blau')fail.push('Wagenfarbe nicht gespeichert');if((await ev(()=>window.__hb.hits())).some(h=>h.id==='wfschwarz'))fail.push('Schwarz zu früh wählbar');
+ await page.screenshot({path:'out/park.png'});
+ for(const t of ['morgen','tag','abend','nacht']){await ev(t=>{window.__tod=t;window.__hb.lvl(3);window.__hb.close()},t);await sleep(300);if(await ev(()=>window.__hb.park().tod)!==t)fail.push('Tageszeit '+t)}
+ console.log('Bauten',orte.length,'| Fehler:',fail.join('; ')||'keine','| errors',errs.join('|')||'none');await browser.close();process.exit(fail.length||errs.length?1:0)})().catch(e=>{console.log('FAIL',e.message);process.exit(1)});

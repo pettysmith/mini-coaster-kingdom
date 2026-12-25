@@ -13,7 +13,9 @@ Du baust in einem kleinen Freizeitpark eine Achterbahn – Teil für Teil, vom L
 - **Physik:** Der Zug braucht Schwung. Abfahrten geben Schwung, Anstiege und Kurven kosten ihn; ein Looping braucht viel davon. Wer zu wenig hat, bleibt hängen und rollt zurück.
 - **Teile:** Gerade, Kurven, Anstieg, Abfahrt, Looping, Bremse, Booster, Splash (durch einen Teich) und Korkenzieher.
 - **Level:** Hindernisse, begrenzte Teile und rot-weiße Pflicht-Flaggen, über die die Strecke führen muss. Bis zu drei Sterne pro Level, dazu Abzeichen.
-- **Umfang:** 24 Level in 4 Landschaften (Wiese, Winter, Wüste, Küste) und ein Zufallsmodus, der neue Level aus allem erzeugt, was schon freigespielt ist.
+- **Umfang:** 30 Level in 5 Kapiteln (Wiese, Winter, Wüste, Küste, Nachtpark) und ein Zufallsmodus, der neue Level aus allem generiert, was schon freigespielt ist. Im Nachtpark muss sich die Strecke selbst kreuzen.
+- **Mein Park:** Mit den Sternen wächst ein eigener Park, vom Blumenbeet bis zum Riesenrad; dazu kommen Wagenfarben und Bestwerte je Level.
+- **Tageszeiten:** Der Park sieht morgens, tags, abends und nachts anders aus, je nach Uhrzeit des Geräts.
 - **Fahrt:** Gäste reagieren mit Sprechblasen; nach einer erfolgreichen Fahrt dreht der Zug weiter seine Runden.
 - **Hilfe:** Tipp-Knopf, Erklärungen beim ersten Auftreten neuer Teile, Übersicht aller Teile.
 - **Ton:** Drehorgelmusik, Geräusche und fröhliche Fahrgast-Stimmen – alles im Spiel synthetisch erzeugt; per Knopf abschaltbar.
@@ -46,8 +48,9 @@ Das Projekt ist ein privates Hobby- und Lernprojekt. Es ist **nicht kommerziell*
 | `hb4/ui.js`, `hb4/template.html` | Oberfläche, Pixelschrift, Menü, Level, Hilfe, Zufall; `template.html` ist das HTML-Gerüst mit Platzhaltern |
 | `hb4/sound.js` | Musik, Geräusche und Stimmen per WebAudio |
 | `hb4/genb.js` | Zufallsgenerator im Browser |
-| `hb4/phase2.js`, `varianz.js`, `layouts.js`, `addsols.js` | Erzeugen der festen Level und ihrer Musterlösungen (Node) |
-| `hb4/levels24.json`, `pool.json` | Leveldaten, fester Vorrat an Zufallsleveln (Rückfall) |
+| `hb4/fx.js`, `park.js`, `parkui.js` | Effekte, eigener Park und seine Ansicht |
+| `hb4/phase2.js`, `kapitel5.js`, `varianz.js`, `layouts.js`, `addsols.js` | Erzeugen der festen Level und ihrer Musterlösungen (Node) |
+| `hb4/levels.json`, `pool.json` | Leveldaten, fester Vorrat an Zufallsleveln (Rückfall) |
 | `hb4/station_*.json` | fertige Stationsgrafiken der 4 Landschaften |
 | `hb4/build.py` | setzt alles zu `index.html` zusammen und legt `sw.js` (Offline-Speicher) daneben |
 | `hb4/*test*.js` | Tests (Browser per Puppeteer; `phystest.js` reines Node) |
@@ -58,15 +61,13 @@ Das Projekt ist ein privates Hobby- und Lernprojekt. Es ist **nicht kommerziell*
 npm install
 cd hb4
 python3 build.py        # erzeugt ../index.html
-node phystest.js        # Physik + Lösbarkeit aller Level und Vorrats-Level (ohne Browser)
-node test3.js           # alle 24 Level im Browser durchspielen
-node stalltest.js       # Hängenbleiben und Zurückrollen
-node test2.js           # Menü und Zufallsmodus
-node soundtest.js       # Ton, Hörprobe nach out/hoerprobe.wav
+node alletests.js       # alle Tests, drei gleichzeitig (oder: npm test)
+node phystest.js        # einzeln: Physik + Lösbarkeit, ohne Browser
+node test3.js 3 8       # einzeln: Level 1-4 und 2-3 im Browser durchspielen
 ```
 
 ### Wie das Bauen funktioniert
-`build.py` ersetzt in `template.html` die Platzhalter `/*LOGIC*/`, `/*GENB*/`, `/*RENDER*/`, `/*UI*/`, `/*SOUND*/`, `/*LEVELS*/`, `/*POOL*/`, `/*STATIONS*/` und `<!--ICON-->` durch die Dateiinhalte. Spiel-Code gehört deshalb in die Quelldateien, nicht in die fertige HTML.
+`build.py` ersetzt in `template.html` die Platzhalter `/*LOGIC*/`, `/*GENB*/`, `/*RENDER*/`, `/*UI*/`, `/*SOUND*/`, `/*FX*/`, `/*PARK*/`, `/*PARKUI*/`, `/*LEVELS*/`, `/*POOL*/`, `/*STATIONS*/` und `<!--ICON-->` durch die Dateiinhalte. Spiel-Code gehört deshalb in die Quelldateien, nicht in die fertige HTML.
 
 ### Testhook
 Im Spiel gibt es `window.__hb` (Zustand, Tap-Flächen per ID, Level wählen). Die Browser-Tests tippen damit echte Knöpfe.

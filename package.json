@@ -3,8 +3,9 @@
   "private": true,
   "description": "Experimentelles, nicht kommerzielles Achterbahn-Puzzle im Browser – eine einzelne HTML-Datei, Grafik und Ton per Code erzeugt",
   "scripts": {
-    "build": "cd hb4 && python3 build.py",
-    "test": "npm run build && cd hb4 && node test3.js && node stalltest.js"
+    "build": "cd hb4 && python3 build.py && python3 build.py teile",
+    "test": "cd hb4 && node alletests.js",
+    "test:voll": "cd hb4 && node alletests.js voll"
   },
   "dependencies": {
     "@napi-rs/canvas": "^0.1.53",

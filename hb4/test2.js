@@ -1,6 +1,6 @@
 const chromium=require('@sparticuz/chromium').default||require('@sparticuz/chromium');
 const puppeteer=require('puppeteer-core');const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const HB=require('./logic.js');const LV=JSON.parse(require('fs').readFileSync('levels24.json'));
+const HB=require('./logic.js');const LV=JSON.parse(require('fs').readFileSync('levels.json'));
 const solSeq=l=>{const r=HB.solve(l,400,300000);const c=r.sols.filter(s=>s.centered);return(c.length?c:r.sols).sort((a,b)=>a.placed-b.placed)[0].seq};
 (async()=>{
   const browser=await puppeteer.launch({args:[...chromium.args,'--no-sandbox'],executablePath:await chromium.executablePath(),headless:'shell'});

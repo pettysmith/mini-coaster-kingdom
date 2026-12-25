@@ -1,7 +1,7 @@
 // Physik-Check ohne Browser: kein Zug kommt über die Lifthill-Höhe, Anstieg kostet immer Schwung,
 // alle festen Level und alle Pool-Rätsel bleiben mit 3 Sternen lösbar.
 const HB=require('./logic.js');const fs=require('fs');
-const LV=JSON.parse(fs.readFileSync('levels24.json')),PO=JSON.parse(fs.readFileSync('pool.json'));
+const LV=JSON.parse(fs.readFileSync('levels.json')),PO=JSON.parse(fs.readFileSync('pool.json'));
 const fail=[];
 // Höhe über dem Lifthill ist nur mit Booster (Energie von außen) erlaubt
 // 1) Direkt nach dem Lifthill (Gipfel) ist kein Anstieg möglich

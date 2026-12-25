@@ -38,6 +38,36 @@
     for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 128) { d[i + 3] = 0; continue; } const p = PRGB[T[((d[i] >> 3) << 10) | ((d[i + 1] >> 3) << 5) | (d[i + 2] >> 3)]]; d[i] = p[0]; d[i + 1] = p[1]; d[i + 2] = p[2]; d[i + 3] = 255; }
     ctx.putImageData(im, x0, y0);
   }
+  // Direktmodus für bewegte Dinge: Farbe schon vor dem Zeichnen auf die Palette legen und Flächen zeilenweise ohne
+  // Kantenglättung füllen. So muss kein fertiges Bild mehr Pixel für Pixel umgerechnet werden.
+  // Tageszeit: Faktor je Farbkanal, wird in die Palette eingerechnet (snap) und einmalig auf fertige Bilder gelegt (tint).
+  // HELL = true zeichnet ungetönt: Lichter, Flaggen, Baumarkierung.
+  const TOD = { morgen: [255, 238, 222], tag: null, abend: [255, 208, 172], nacht: [146, 158, 214] };
+  let Q = false, HELL = false, tod = 'tag', SNAP = {}; const ROH = {};
+  function setTod(n) { if (!(n in TOD)) n = 'tag'; if (n !== tod) { tod = n; SNAP = {}; } }
+  const dunkel = () => tod === 'nacht' || tod === 'abend';
+  function hell(f) { const o = HELL; HELL = true; f(); HELL = o; }
+  function snap(col) {
+    if (HELL || !TOD[tod]) return ROH[col] || (ROH[col] = snapRoh(col));
+    if (SNAP[col]) return SNAP[col]; const n = parseInt((ROH[col] || (ROH[col] = snapRoh(col))).slice(1), 16), t = TOD[tod];
+    return SNAP[col] = 'rgb(' + Math.round((n >> 16) * t[0] / 255) + ',' + Math.round(((n >> 8) & 255) * t[1] / 255) + ',' + Math.round((n & 255) * t[2] / 255) + ')';
+  }
+  function tint(cv) {
+    if (!TOD[tod]) return cv; const o = MK(cv.width, cv.height), c = o.getContext('2d'); c.drawImage(cv, 0, 0);
+    c.globalCompositeOperation = 'multiply'; c.fillStyle = 'rgb(' + TOD[tod].join() + ')'; c.fillRect(0, 0, o.width, o.height);
+    c.globalCompositeOperation = 'destination-in'; c.drawImage(cv, 0, 0); return o;
+  }
+  function snapRoh(col) {
+    let m;
+    if (col[0] === '#') { const h = col.length === 4 ? col.replace(/[0-9a-f]/gi, x => x + x) : col, n = parseInt(h.slice(1), 16); m = [n >> 16, (n >> 8) & 255, n & 255]; }
+    else m = (col.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
+    return PAL[lut()[((m[0] >> 3) << 10) | ((m[1] >> 3) << 5) | (m[2] >> 3)]];
+  }
+  const fc = col => Q ? snap(col) : col;
+  function fillPix(c, pts, col) {
+    let y0 = 1e9, y1 = -1e9; pts.forEach(p => { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }); c.fillStyle = col;
+    for (let y = Math.floor(y0); y < y1; y++) { const xs = [], m = y + .5; for (let k = 0; k < pts.length; k++) { const a = pts[k], b = pts[(k + 1) % pts.length]; if ((a[1] <= m) !== (b[1] <= m)) xs.push(a[0] + (m - a[1]) / (b[1] - a[1]) * (b[0] - a[0])); } xs.sort((a, b) => a - b); for (let k = 0; k + 1 < xs.length; k += 2) { const l = Math.round(xs[k]), r = Math.round(xs[k + 1]); if (r > l) c.fillRect(l, y, r - l, 1); } }
+  }
   function layout(N, ZMAX) { const gw = N * TW + 48, gh = N * TH + ZMAX * ZH + 96; return { N, ZMAX, gw, gh, W: gw, H: gh, OX: N * TW / 2 + 24, OY: ZMAX * ZH + 60 }; }
   const proj = L => (x, y, z) => [Math.round(L.OX + (x - y) * TW / 2), Math.round(L.OY + (x + y) * TH / 2 - z * ZH)];
   function hsh(a, b, c) { let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
@@ -45,13 +75,13 @@
 
   // ---------- Grundformen ----------
   function pl(c, x0, y0, x1, y1, col, th) {
-    c.fillStyle = col; x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1); th = th || 1;
+    c.fillStyle = fc(col); x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1); th = th || 1;
     const dx = Math.abs(x1 - x0), sx = x0 < x1 ? 1 : -1, dy = -Math.abs(y1 - y0), sy = y0 < y1 ? 1 : -1, shallow = dx >= -dy; let err = dx + dy, g = 0;
     for (;;) { if (shallow) c.fillRect(x0, y0, 1, th); else c.fillRect(x0, y0, th, 1); if ((x0 === x1 && y0 === y1) || g++ > 600) break; const e2 = 2 * err; if (e2 >= dy) { err += dy; x0 += sx; } if (e2 <= dx) { err += dx; y0 += sy; } }
   }
-  const rect = (c, x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
-  const disc = (c, x, y, r, col) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
-  const poly = (c, pts, fill, stroke) => { c.beginPath(); pts.forEach((p, k) => k ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = 1; c.stroke(); } };
+  const rect = (c, x, y, w, h, col) => { c.fillStyle = fc(col); c.fillRect(Math.round(x), Math.round(y), w, h); };
+  const disc = (c, x, y, r, col) => { if (Q) { c.fillStyle = snap(col); for (let j = Math.floor(-r); j < r; j++) { const h = Math.round(Math.sqrt(Math.max(0, r * r - (j + .5) * (j + .5)))); if (h) c.fillRect(Math.round(x) - h, Math.round(y) + j, 2 * h, 1); } return; } c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
+  const poly = (c, pts, fill, stroke) => { if (Q) { if (fill) fillPix(c, pts, snap(fill)); if (stroke) pts.forEach((p, k) => { const q = pts[(k + 1) % pts.length]; pl(c, p[0], p[1], q[0], q[1], stroke, 1); }); return; } c.beginPath(); pts.forEach((p, k) => k ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = 1; c.stroke(); } };
   function shade(hex, f) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; if (f >= 1) { r += (255 - r) * (f - 1); g += (255 - g) * (f - 1); b += (255 - b) * (f - 1); } else { r *= f; g *= f; b *= f; } return 'rgb(' + Math.round(r) + ',' + Math.round(g) + ',' + Math.round(b) + ')'; }
   function box(c, P, x0, y0, z0, dx, dy, dz, col, out) {
     const f = (pts, cc) => poly(c, pts, cc, out);
@@ -61,7 +91,7 @@
   }
   function obox(c, P, cx, cy, cz, f, lf, lr, lu, col, out, op) {
     const hl = Math.hypot(f[0], f[1]); let r = hl > 1e-3 ? [-f[1] / hl, f[0] / hl, 0] : [1, 0, 0]; if (op) r = op.r;
-    const fl = Math.hypot(f[0], f[1], f[2]); const F = [f[0] / fl, f[1] / fl, f[2] / fl];
+    const fl = Math.hypot(f[0], f[1], f[2]) || 1; const F = [f[0] / fl, f[1] / fl, f[2] / fl];
     const U = op ? [-op.up[0], -op.up[1], -op.up[2]] : [r[1] * F[2] - r[2] * F[1], r[2] * F[0] - r[0] * F[2], r[0] * F[1] - r[1] * F[0]];
     const pt = (a, b, d) => P(cx + F[0] * a * lf + r[0] * b * lr + U[0] * d * lu, cy + F[1] * a * lf + r[1] * b * lr + U[1] * d * lu, cz + F[2] * a * lf + r[2] * b * lr + U[2] * d * lu);
     const faces = [[[0, 0, 1], [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]]], [[1, 0, 0], [[1, -1, 1], [1, 1, 1], [1, 1, -1], [1, -1, -1]]], [[-1, 0, 0], [[-1, -1, 1], [-1, 1, 1], [-1, 1, -1], [-1, -1, -1]]], [[0, 1, 0], [[-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]]], [[0, -1, 0], [[-1, -1, 1], [1, -1, 1], [1, -1, -1], [-1, -1, -1]]]];
@@ -157,29 +187,33 @@
 
   function makeDecor(seed, N, theme, reserved) {
     const rngf = root.HB.mulberry32(root.HB.hash('d' + seed)), out = {};
-    const kinds = { meadow: ['oak', 'oak', 'pine', 'bush', 'bush', 'flower', 'bench', 'lamp', 'birch', 'bin'], desert: ['cactus', 'cactus', 'rock', 'rock', 'dry', 'palm', 'dune'], winter: ['spine', 'spine', 'spine', 'mound', 'mound', 'snowman', 'lamp', 'rock'] }[theme];
+    const kinds = { meadow: ['oak', 'oak', 'pine', 'bush', 'bush', 'flower', 'bench', 'lamp', 'birch', 'bin'], desert: ['cactus', 'cactus', 'rock', 'rock', 'dry', 'palm', 'dune'], winter: ['spine', 'spine', 'spine', 'mound', 'mound', 'snowman', 'lamp', 'rock'], nacht: ['oak', 'pine', 'bush', 'bush', 'flower', 'lamp', 'lamp', 'lamp', 'birch', 'bench'] }[theme];
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { if (reserved.has(i + ',' + j)) continue; if (rngf() < .34) out[i + ',' + j] = kinds[Math.floor(rngf() * kinds.length)]; }
     return out;
   }
 
   // ---------- Hintergrund ----------
   function makeBgArea(w, h, hz, theme) {
-    const cv = MK(w, h), c = cv.getContext('2d');
-    const skies = { meadow: [R.sky[0], R.sky[1], R.sky[2], R.sky[3], R.sky[4]], desert: ['#E7A55B', '#F2BB72', '#F7CF8E', '#FBE0AB', '#FDEEC9'], winter: ['#7F9FC4', '#9DB6D3', '#BCCEE2', '#D6E2EE', '#EAF1F8'] }[theme];
+    const cv = MK(w, h), c = cv.getContext('2d'), land = MK(w, h), l = land.getContext('2d');
+    const tag = { meadow: [R.sky[0], R.sky[1], R.sky[2], R.sky[3], R.sky[4]], desert: ['#E7A55B', '#F2BB72', '#F7CF8E', '#FBE0AB', '#FDEEC9'], winter: ['#7F9FC4', '#9DB6D3', '#BCCEE2', '#D6E2EE', '#EAF1F8'] }[theme];
+    const skies = { morgen: ['#8FB8E0', '#B4CDE8', '#DCD6E4', '#F6D3C4', '#FBE2BE'], abend: ['#4A4E8C', '#7D5C98', '#BE6E8C', '#EC9470', '#F8C07C'], nacht: ['#0E1430', '#141C40', '#1C2852', '#283664', '#364678'] }[tod] || tag;
     const bandH = hz / skies.length;
     skies.forEach((col, k) => { rect(c, 0, Math.floor(k * bandH), w, Math.ceil(bandH) + 1, col); if (k) { const by = Math.round(k * bandH); for (let y = by - 3; y < by + 3; y++) for (let x = (y & 1); x < w; x += 2) rect(c, x, y, 1, 1, skies[k - 1]); } });
     rect(c, 0, Math.round(hz), w, h - Math.round(hz), skies[skies.length - 1]);
-    const hill = (base, amp, f, ph, col, col2) => { for (let x = 0; x < w; x++) { const y = Math.round(base - amp * (.5 + .5 * Math.sin(x * f + ph)) - amp * .35 * Math.sin(x * f * 2.3 + ph * 2)); rect(c, x, y, 1, h - y, col); rect(c, x, y, 1, 1, col2); } };
+    if (tod === 'nacht') for (let k = 0; k < 70; k++) { const x = hsh(k, 1, 2) * w, y = hsh(k, 3, 4) * hz * .95; rect(c, x, y, k % 7 ? 1 : 2, k % 7 ? 1 : 2, k % 3 ? '#8E9CCB' : '#FFFFFF'); }
+    // Sonne oder Mond
+    const sx = w * (tod === 'morgen' ? .2 : .82), sy = tod === 'abend' || tod === 'morgen' ? hz * .72 : Math.max(34, hz * .24);
+    if (tod === 'nacht') { disc(c, sx, sy, 13, '#E8ECFA'); disc(c, sx - 6, sy - 4, 11, skies[1]); }
+    else { disc(c, sx, sy, 15, theme === 'winter' ? '#F4F0E0' : tod === 'abend' ? '#FFC27A' : '#FFE9A0'); disc(c, sx, sy, 11, theme === 'winter' ? '#FFFFFF' : tod === 'abend' ? '#FFE0A8' : '#FFF5CC'); }
+    const hill = (base, amp, f, ph, col, col2) => { for (let x = 0; x < w; x++) { const y = Math.round(base - amp * (.5 + .5 * Math.sin(x * f + ph)) - amp * .35 * Math.sin(x * f * 2.3 + ph * 2)); rect(l, x, y, 1, h - y, col); rect(l, x, y, 1, 1, col2); } };
     if (theme === 'meadow') { hill(hz + 24, 40, .014, 1, R.sky[2], R.sky[3]); hill(hz + 40, 30, .019, 3, R.pine[2], R.pine[3]); hill(hz + 58, 20, .026, 5, R.grass[1], R.grass[2]); hill(hz + 100, 12, .04, 2, R.grass[2], R.grass[3]); }
     else if (theme === 'desert') { hill(hz + 24, 44, .013, 2, '#D9955A', '#E8AC6E'); hill(hz + 42, 30, .019, 4, R.sand[1], R.sand[2]); hill(hz + 60, 18, .03, 1, R.sand[2], R.sand[3]); hill(hz + 100, 12, .04, 2, R.sand[3], R.sand[4]); }
     else { hill(hz + 22, 48, .013, 1, R.snow[1], R.snow[2]); hill(hz + 40, 32, .019, 3, R.pine[1], R.pine[2]); hill(hz + 58, 20, .027, 5, R.snow[2], R.snow[3]); hill(hz + 100, 12, .04, 2, R.snow[3], R.snow[4]); }
-    disc(c, w * .82, Math.max(34, hz * .24), 15, theme === 'winter' ? '#F4F0E0' : '#FFE9A0'); disc(c, w * .82, Math.max(34, hz * .24), 11, theme === 'winter' ? '#FFFFFF' : '#FFF5CC');
-    quantize(c, w, h);
-    return cv;
+    c.drawImage(tint(land), 0, 0); return cv;
   }
   function cloud(c, x, y, snow) {
-    [[8, 6, 44, 9], [3, 11, 58, 9], [14, 1, 24, 9], [30, 4, 26, 8]].forEach(r => rect(c, x + r[0], y + r[1], r[2], r[3], R.sky[5]));
-    rect(c, x + 12, y + 5, 20, 3, '#FFFFFF'); rect(c, x + 34, y + 7, 12, 2, '#FFFFFF'); rect(c, x + 5, y + 17, 52, 3, snow ? R.snow[1] : R.sky[4]);
+    Q = true; [[8, 6, 44, 9], [3, 11, 58, 9], [14, 1, 24, 9], [30, 4, 26, 8]].forEach(r => rect(c, x + r[0], y + r[1], r[2], r[3], R.sky[5]));
+    rect(c, x + 12, y + 5, 20, 3, '#FFFFFF'); rect(c, x + 34, y + 7, 12, 2, '#FFFFFF'); rect(c, x + 5, y + 17, 52, 3, snow ? R.snow[1] : R.sky[4]); Q = false;
   }
 
   // ---------- Boden ----------
@@ -215,7 +249,7 @@
       [.16, .34].forEach(h => { const q0 = P(x0, y0, h), q1 = P(x1, y1, h); pl(c, q0[0], q0[1], q1[0], q1[1], R.wood[2], 2); pl(c, q0[0], q0[1] - 1, q1[0], q1[1] - 1, R.wood[4], 1); }); };
     fence(N - .06, 0.1, N - .06, N - .1); fence(0.1, N - .06, N - .1, N - .06);
     quantize(c, L.W, L.H);
-    return cv;
+    return tint(cv);
   }
 
   // ---------- Dekor ----------
@@ -376,7 +410,7 @@
     rows.forEach((r, j) => { for (let i = 0; i < 7; i++) if (r[i] !== '.') rect(c, x + 2 + i, y + 1 + j, 1, 1, col[r[i]]); });
   }
   // Wagen in eigener Farbe (nicht Streckenfarbe): cremeweiß, vorderer Wagen mit Schnauze und Scheinwerfer
-  const CAR = ['#E9E3D3', '#C9C1AE', '#F2C12E', '#6B6457'];
+  let CAR = ['#E9E3D3', '#C9C1AE', '#F2C12E', '#6B6457']; // Kasten, Schnauze, Licht/Bügel, Rand; wählbar im Park
   // Fahrgast im Wagen (Kopfmitte hx,hy): Shirt mit Schatten, Gesicht mit Augen und Schatten, Haare mit Glanz oder Mütze, Arme hoch mit Händen
   // face: 'f' Gesicht (fährt auf den Betrachter zu), 'b' Hinterkopf (fährt weg), 'l'/'r' Profil nach links/rechts
   function head(c, hx, hy, hair, cap, face) {
@@ -398,33 +432,33 @@
   // ---------- Statische Schichten (einmal pro Streckenaenderung) ----------
   function staticItems(L, S) {
     const P = proj(L), run = S.run, tc = R[S.trackCol || 'red'], st = run.track[0], sx = st.i, sy = st.j, theme = S.theme, items = [];
-    const Sm = S.path.S, occ = new Set(run.track.concat(run.ret).map(p => p.i + ',' + p.j));
+    const Sm = S.path.S;
     const sc = theme === 'meadow' ? R.grass[0] : theme === 'desert' ? R.sand[0] : R.snow[0];
-    items.push({ d: -1, f: c => { for (let k = 0; k < Sm.length - 1; k++) { if (Sm[k + 1].brk) continue; const p = P(Sm[k].x + .08, Sm[k].y + .08, 0), q = P(Sm[k + 1].x + .08, Sm[k + 1].y + .08, 0); pl(c, p[0], p[1], q[0], q[1], sc, 3); } } });
-    for (const key in S.decor) { if (occ.has(key)) continue; const [i, j] = key.split(',').map(Number), kind = S.decor[key]; items.push({ d: i + j + 1, f: c => drawDecor(c, P, i, j, kind, 0) }); }
+    items.push({ d: -1, key: 'schatten' + Sm.map(e => e.x.toFixed(2) + ',' + e.y.toFixed(2)).join(), f: c => { for (let k = 0; k < Sm.length - 1; k++) { if (Sm[k + 1].brk) continue; const p = P(Sm[k].x + .08, Sm[k].y + .08, 0), q = P(Sm[k + 1].x + .08, Sm[k + 1].y + .08, 0); pl(c, p[0], p[1], q[0], q[1], sc, 3); } } });
     if (S.station) {
-      const an = P(sx - 1, sy - 1, 0), SP = S.station, sp = (c, k) => { const q = SP[k]; c.drawImage(q.cv, an[0] + q.ox, an[1] + q.oy); };
-      items.push({ d: sx + 1 + sy - 1 + 1.3, f: c => sp(c, 'house') });
-      items.push({ d: sx + sy + .5 + .05, f: c => sp(c, 'plat') });
-      items.push({ d: sx + sy + .5 + 1.35, f: c => sp(c, 'canopy') });
-      if (S.gate) items.push({ d: S.gate[0] + S.gate[1] + .55 + .6, f: c => sp(c, 'gate') });
+      const an = P(sx - 1, sy - 1, 0), SP = S.station, sp = (c, k) => { const q = SP[k]; if (q.tod !== tod) { q.tod = tod; q.tcv = tint(q.cv); } c.drawImage(q.tcv, an[0] + q.ox, an[1] + q.oy); }, sb = k => { const q = SP[k]; return [an[0] + q.ox, an[1] + q.oy, an[0] + q.ox + q.cv.width, an[1] + q.oy + q.cv.height]; };
+      items.push({ d: sx + 1 + sy - 1 + 1.3, key: 'house', b: sb('house'), f: c => sp(c, 'house') });
+      items.push({ d: sx + sy + .5 + .05, key: 'plat', b: sb('plat'), f: c => sp(c, 'plat') });
+      items.push({ d: sx + sy + .5 + 1.35, key: 'canopy', b: sb('canopy'), f: c => sp(c, 'canopy') });
+      if (S.gate) items.push({ d: S.gate[0] + S.gate[1] + .55 + .6, key: 'gate', b: sb('gate'), f: c => sp(c, 'gate') });
     } else {
-    items.push({ d: sx + sy - 1 + 1.3, f: c => drawHouse(c, P, sx, sy - 1, tc) });
-    items.push({ d: sx + sy + .5 + .05, f: c => drawPlatform(c, P, sx, sy) });
-    items.push({ d: sx + sy + .5 + 1.35, f: c => drawCanopy(c, P, sx, sy, tc) });
-    if (S.gate) items.push({ d: S.gate[0] + S.gate[1] + .55 + .6, f: c => drawGate(c, P, S.gate[0], S.gate[1], tc) });
+    items.push({ d: sx + sy - 1 + 1.3, key: 'drawHouse', f: c => drawHouse(c, P, sx, sy - 1, tc) });
+    items.push({ d: sx + sy + .5 + .05, key: 'drawPlatform', f: c => drawPlatform(c, P, sx, sy) });
+    items.push({ d: sx + sy + .5 + 1.35, key: 'drawCanopy', f: c => drawCanopy(c, P, sx, sy, tc) });
+    if (S.gate) items.push({ d: S.gate[0] + S.gate[1] + .55 + .6, key: 'drawGate', f: c => drawGate(c, P, S.gate[0], S.gate[1], tc) });
     }
-    items.push({ d: run.exit.i + run.exit.j + .55, f: c => drawBrake(c, P, run.exit.i, run.exit.j) });
-    run.track.forEach(p => { if (p.type === 'H' || p.type === 'V') items.push({ d: p.i + p.j + 1.06 + p.z0 * .012, f: c => drawFins(c, P, p, p.type === 'H' ? [R.yellow[3], R.base[3]] : [R.orange[3], R.cyan[1]]) }); });
+    items.push({ d: run.exit.i + run.exit.j + .55, key: 'drawBrake', b: tileBox(P, run.exit.i, run.exit.j), f: c => drawBrake(c, P, run.exit.i, run.exit.j) });
+    run.track.forEach((p, pi) => { if (p.type === 'H' || p.type === 'V') items.push({ pi, d: p.i + p.j + 1.06 + p.z0 * .012, key: p.type + p.i + ',' + p.j + ',' + p.z0 + ',' + p.din, b: segBox(P, { x: p.i + .5, y: p.j + .5, z: p.z0 }, { x: p.i + .5, y: p.j + .5, z: p.z0 }).map((v, k) => v + (k < 2 ? -24 : 24)), f: c => drawFins(c, P, p, p.type === 'H' ? [R.yellow[3], R.base[3]] : [R.orange[3], R.cyan[1]]) }); });
     // Kreuzungsfelder: die obere Strecke bekommt dort keine Stützen (sie stünden sonst auf der unteren)
     const pcs = run.track.concat(run.ret), lowZ = {}; pcs.forEach(p => { const q = p.i + ',' + p.j; lowZ[q] = q in lowZ ? Math.min(lowZ[q], p.z0) : p.z0; });
     const cnt = {}; pcs.forEach(p => { const q = p.i + ',' + p.j; cnt[q] = (cnt[q] || 0) + 1; });
     const overX = pi => { const p = pcs[pi]; if (!p) return false; const q = p.i + ',' + p.j; return cnt[q] > 1 && p.z0 > lowZ[q]; };
+    const e3 = e => e.x.toFixed(3) + ',' + e.y.toFixed(3) + ',' + e.z.toFixed(3) + (e.rot === undefined ? '' : ',' + e.rot.toFixed(2)), seg = (a, b) => a.ty + e3(a) + '_' + e3(b);
     let pn = [0, 1];
     for (let k = 0; k < Sm.length - 1; k++) {
       const a = Sm[k], b = Sm[k + 1]; if (b.brk) continue;
       let dx = b.x - a.x, dy = b.y - a.y; const l = Math.hypot(dx, dy); if (l > 1e-4) { dx /= l; dy /= l; pn = [-dy, dx]; } let nx = pn[0], ny = pn[1]; if (a.ty === 'L' && a.ev) { nx = -a.ev[1]; ny = a.ev[0]; }
-      items.push({ d: (a.x + a.y + b.x + b.y) / 2 + (a.z + b.z) * .012 + (a.ty === 'L' && pcs[a.pi] ? LK * ((a.z + b.z) / 2 - pcs[a.pi].z0) : 0), f: c => {
+      items.push({ d: (a.x + a.y + b.x + b.y) / 2 + (a.z + b.z) * .012 + (a.ty === 'L' && pcs[a.pi] ? LK * ((a.z + b.z) / 2 - pcs[a.pi].z0) : 0), key: seg(a, b) + (k & 1) + (a.sup && a.z > .25 ? 's' : '') + (overX(a.pi) ? 'x' : '') + nx.toFixed(2) + ny.toFixed(2), pi: a.pi, b: segBox(P, a, b), f: c => {
         if (a.sup && a.z > .25 && !overX(a.pi) && a.ty !== 'S' && a.ty !== 'L' && !(CK.sup && a.ty === 'C' && Math.cos(a.rot || 0) < .9)) {
           const top = a.z - .05;
           [[-1, R.stone[2]], [1, R.stone[4]]].forEach(cc => { const g0 = P(a.x + nx * .12 * cc[0], a.y + ny * .12 * cc[0], 0), g1 = P(a.x + nx * .12 * cc[0], a.y + ny * .12 * cc[0], top); pl(c, g0[0], g0[1], g1[0], g1[1], cc[1], 2); });
@@ -442,39 +476,97 @@
         [-1, 1].forEach(sg => { const r0 = P(a.x + nx * .115 * sg * ca, a.y + ny * .115 * sg * ca, a.z + .23 * sg * sa), r1 = P(b.x + nx * .115 * sg * cb, b.y + ny * .115 * sg * cb, b.z + .23 * sg * sb); const rc = CK.shade && a.ty === 'C' && ca < 0 ? [tc[0], tc[0], tc[1], tc[1], tc[2]] : tc; pl(c, r0[0], r0[1] + 2, r1[0], r1[1] + 2, rc[0], 1); pl(c, r0[0], r0[1] + 1, r1[0], r1[1] + 1, rc[1], 1); pl(c, r0[0], r0[1], r1[0], r1[1], rc[2], 1); pl(c, r0[0], r0[1] - 1, r1[0], r1[1] - 1, rc[3], 1); pl(c, r0[0], r0[1] - 2, r1[0], r1[1] - 2, rc[4], 1); });
       } });
     }
-    return items;
+    return S.only === undefined ? items : items.filter(it => it.pi >= S.only && it.pi < run.track.length);
   }
+  // Umgebende Rechtecke (Bildpunkte), damit beim Neuzeichnen nur der betroffene Ausschnitt gelesen wird
+  const segBox = (P, a, b) => { const p = P(a.x, a.y, a.z), q = P(b.x, b.y, b.z), g = P(a.x, a.y, 0); return [Math.min(p[0], q[0], g[0]) - 24, Math.min(p[1], q[1], g[1]) - 24, Math.max(p[0], q[0], g[0]) + 24, Math.max(p[1], q[1], g[1]) + 24]; };
+  const tileBox = (P, i, j) => { const p = P(i + .5, j + .5, 0); return [p[0] - 40, p[1] - 56, p[0] + 40, p[1] + 20]; };
+  // Schichten nach Tiefe. Unveränderte Schichten (gleiche Kennung aller Teile) kommen aus dem Speicher S.cache,
+  // nach einem neuen Teil werden nur die betroffenen neu gezeichnet. S.only: nur Teile ab diesem Streckenindex.
   function makeStatic(L, S) {
-    const items = staticItems(L, S).sort((a, b) => a.d - b.d), groups = {};
+    const items = staticItems(L, S).sort((a, b) => a.d - b.d), groups = {}, cache = S.cache || new Map(), used = new Map(), slabs = [];
     items.forEach(it => { const k = Math.max(0, Math.floor((it.d + 1) * 2)); (groups[k] = groups[k] || []).push(it); });
-    const slabs = [];
     Object.keys(groups).map(Number).sort((a, b) => a - b).forEach(k => {
-      const cv = MK(L.W, L.H), c = cv.getContext('2d'); c.imageSmoothingEnabled = false; groups[k].forEach(it => it.f(c)); quantize(c, L.W, L.H);
-      const im = c.getImageData(0, 0, L.W, L.H).data; let x0 = L.W, y0 = L.H, x1 = -1, y1 = -1;
-      for (let y = 0; y < L.H; y++) { const row = y * L.W * 4; for (let x = 0; x < L.W; x++) if (im[row + x * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; } }
-      if (x1 < 0) return; const w = x1 - x0 + 1, h = y1 - y0 + 1, cv2 = MK(w, h); cv2.getContext('2d').drawImage(cv, x0, y0, w, h, 0, 0, w, h);
-      slabs.push({ k, d0: k / 2 - 1, cv: cv2, x: x0, y: y0 });
+      const key = k + '|' + groups[k].map(it => it.key).join(';'); let sl = cache.get(key);
+      if (!sl) {
+        let b = [L.W, L.H, 0, 0]; groups[k].forEach(it => { const q = it.b || [0, 0, L.W, L.H]; b = [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[2]), Math.max(b[3], q[3])]; });
+        const x = Math.max(0, b[0]), y = Math.max(0, b[1]), cv = MK(Math.max(1, Math.min(L.W, b[2]) - x), Math.max(1, Math.min(L.H, b[3]) - y)), c = cv.getContext('2d');
+        c.imageSmoothingEnabled = false; c.translate(-x, -y); Q = true; groups[k].forEach(it => it.f(c)); Q = false; sl = { k, d0: k / 2 - 1, cv, x, y };
+      }
+      used.set(key, sl); slabs.push(sl);
     });
-    return { slabs };
+    const occ = new Set(S.run.track.concat(S.run.ret).map(p => p.i + ',' + p.j));
+    return { slabs, cache: used, decor: (S.deko || []).filter(q => !occ.has(q.key)) };
+  }
+  // Dekor einmal je Level in ein gemeinsames Vorratsbild (84×84 je Kachel), in Palettenfarben
+  const DS = 84, DX = 42, DY = 66, SWAY = { oak: 14, birch: 18, pine: 8, spine: 8, palm: 20, bush: 5, dry: 5, flower: 2 };
+  function makeDeko(L, decor) {
+    const P = proj(L), ks = Object.keys(decor), cols = 8; if (!ks.length) return [];
+    const at = MK(cols * DS, Math.ceil(ks.length / cols) * DS), c = at.getContext('2d', { willReadFrequently: true });
+    const out = ks.map((key, n) => { const [i, j] = key.split(',').map(Number), p = P(i + .5, j + .5, 0), sx = (n % cols) * DS, sy = Math.floor(n / cols) * DS;
+      c.save(); c.beginPath(); c.rect(sx, sy, DS, DS); c.clip(); c.translate(sx + DX - p[0], sy + DY - p[1]); drawDecor(c, P, i, j, decor[key], 0); c.restore();
+      return { key, kind: decor[key], i, j, d: i + j + 1, x: p[0], y: p[1], sx, sy, at, sway: SWAY[decor[key]] || 0, ph: hsh(i, j, 5) * 6.28 }; });
+    quantize(c, at.width, at.height); const bild = tint(at); out.forEach(q => { q.at = bild; }); return out;
+  }
+  // Wiegen im Wind: Krone um einen Bildpunkt versetzt, Stamm und Fuß bleiben stehen
+  function drawDeko(c, q, t) {
+    const x = q.x - DX, y = q.y - DY, off = q.sway ? Math.round(Math.sin(t * 1.3 + q.ph + q.x * .02) * .5 + Math.sin(t * .47 + q.x * .013) * .55) : 0;
+    if (!off) { c.drawImage(q.at, q.sx, q.sy, DS, DS, x, y, DS, DS); return; }
+    const h = DY - q.sway; c.drawImage(q.at, q.sx, q.sy, DS, h, x + off, y, DS, h); c.drawImage(q.at, q.sx, q.sy + h, DS, DS - h, x, y + h, DS, DS - h);
+  }
+
+  const PRIM = { R, rect, pl, disc, poly };
+  // ---------- Licht ----------
+  // weicher Schein aus drei Scheiben, additiv
+  function schein(c, x, y, r, col, a) { c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = col; [1, .62, .3].forEach(f => { c.globalAlpha = a; c.beginPath(); c.ellipse(Math.round(x), Math.round(y), r * f, r * f, 0, 0, 7); c.fill(); }); c.restore(); }
+  function lichter(c, L, S, P, sx, sy) {
+    const t = S.t, N = L.N; if (!dunkel()) return; const a = tod === 'nacht' ? .13 : .07;
+    HELL = true;
+    S.static.decor.concat(S.objekte || []).forEach(q => { if (q.kind !== 'lamp') return; const p = P(q.i + .5, q.j + .5, 0);
+      c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = a * .8; c.fillStyle = '#FFC85A'; c.beginPath(); c.ellipse(p[0], p[1], 34, 16, 0, 0, 7); c.fill(); c.restore();
+      rect(c, p[0] - 3, p[1] - 32, 7, 4, R.yellow[4]); schein(c, p[0], p[1] - 30, 22, '#FFC85A', a * 1.4); });
+    (S.objekte || []).forEach(o => (root.HBP.licht[o.kind] || []).forEach(q => { const p = P(o.i + .5, o.j + .5, 0); schein(c, p[0] + q[0], p[1] + q[1], q[2], q[3], a); }));
+    // Lichterkette am vorderen Zaun
+    for (let k = 1; k < N * 3; k++) { const v = k / 3, an = (k + Math.floor(t * 1.5)) % 3 !== 0, col = [R.yellow[4], R.pink[2], R.cyan[2]][k % 3]; [[N - .06, v], [v, N - .06]].forEach(q => { const p = P(q[0], q[1], .62); rect(c, p[0], p[1], 2, 2, an ? col : R.yellow[0]); if (an && k % 2) schein(c, p[0] + 1, p[1] + 1, 7, col, a); }); }
+    // Lichter an der Station und Scheinwerfer des Zuges
+    [[sx - .1, sy + .95, 1.05], [sx + .45, sy + .95, 1.05], [sx + 1, sy + .95, 1.05]].forEach(q => { const p = P(q[0], q[1], q[2]); schein(c, p[0], p[1] + 6, 20, '#FFB45A', a * .9); });
+    if (S.cars) { const q = posAt(S.ridePath, S.cars[0]), l = Math.hypot(q.dx, q.dy) || 1, p = P(q.x + q.dx / l * .45, q.y + q.dy / l * .45, q.z + .15); schein(c, p[0], p[1], 18, '#FFE9A0', a * 1.5); }
+    HELL = false;
+  }
+  // Kleine Tiere: Falter am Tag, Glühwürmchen in der Nacht (nur grüne Landschaften)
+  function falter(c, S, P, N) {
+    if (S.theme !== 'meadow') return; const t = S.t, nacht = tod === 'nacht';
+    for (let k = 0; k < (nacht ? 12 : 4); k++) { const x = 1 + hsh(k, 7, 1) * (N - 2) + Math.sin(t * .35 + k * 2.1) * .9, y = 1 + hsh(k, 7, 2) * (N - 2) + Math.cos(t * .28 + k * 1.3) * .9, p = P(x, y, .5 + .35 * Math.sin(t * 1.4 + k));
+      if (nacht) { const an = Math.sin(t * 2 + k * 1.9); if (an > -.2) { hell(() => rect(c, p[0], p[1], 2, 2, R.yellow[4])); schein(c, p[0] + 1, p[1] + 1, 6, '#D8FF7A', .12 * (an + .2)); } }
+      else { const auf = Math.floor(t * 9 + k) & 1, col = [R.yellow[3], '#FFFFFF', R.orange[3], R.cyan[2]][k]; if (auf) { rect(c, p[0] - 2, p[1] - 1, 2, 2, col); rect(c, p[0] + 1, p[1] - 1, 2, 2, col); } else rect(c, p[0] - 1, p[1] - 2, 3, 2, col); rect(c, p[0], p[1] - 1, 1, 3, R.base[1]); } }
   }
 
   // ---------- Bildzeichnung (nur Bewegtes) ----------
   function draw(c, L, S) {
-    const P = proj(L), run = S.run, t = S.t, theme = S.theme, tc = R[S.trackCol || 'red'], st = run.track[0], sx = st.i, sy = st.j, dyn = [], boxes = [];
-    c.imageSmoothingEnabled = false; c.lineCap = 'butt'; c.lineJoin = 'miter';
-    c.clearRect(0, 0, L.W, L.H); c.drawImage(S.ground, 0, 0);
-    if (S.target) { const bp = P(S.target.i + .5, S.target.j + .5, 1.0), gd = run.exit.dir; dyn.push({ d: S.target.i + S.target.j + .55, f: c2 => drawGoal(c2, P, S.target.i, S.target.j, gd, 0, S.ready, t) }); dyn.push({ d: S.target.i + S.target.j + 1.45, f: c2 => drawGoal(c2, P, S.target.i, S.target.j, gd, 1, S.ready, t) }); boxes.push([bp[0] - 30, bp[1] - 44, 70, 90]); }
-    (S.flags || []).forEach(f => { const on = run.track.some(p => p.i === f[0] && p.j === f[1]); dyn.push({ d: f[0] + f[1] + .45, f: c2 => drawPflag(c2, P, f[0], f[1], on, t) }); });
-    (S.pond || []).forEach(q => { const p = P(q[0] + .5, q[1] + .5, 0), ph = Math.floor(t * 2.5 + q[0] * 2 + q[1]) % 4; dyn.push({ d: q[0] + q[1] + .3, f: c2 => { rect(c2, p[0] - 9 + ph * 4, p[1] - 3 + (ph & 1), 3, 1, '#FFFFFF'); rect(c2, p[0] + 6 - ph * 3, p[1] + 1, 3, 1, R.water[4]); } }); });
+    const P = proj(L), run = S.run, t = S.t, theme = S.theme, tc = R[S.trackCol || 'red'], st = run.track[0], sx = st.i, sy = st.j, dyn = [];
+    Q = true; c.imageSmoothingEnabled = false;
+    c.drawImage(S.ground, 0, 0);
+    if (S.target) { const bp = P(S.target.i + .5, S.target.j + .5, 1.0), gd = run.exit.dir; dyn.push({ d: S.target.i + S.target.j + .55, f: c2 => hell(() => drawGoal(c2, P, S.target.i, S.target.j, gd, 0, S.ready, t)) }); dyn.push({ d: S.target.i + S.target.j + 1.45, f: c2 => hell(() => drawGoal(c2, P, S.target.i, S.target.j, gd, 1, S.ready, t)) }); }
+    (S.flags || []).forEach(f => { const on = run.track.some(p => p.i === f[0] && p.j === f[1]); dyn.push({ d: f[0] + f[1] + .45, f: c2 => hell(() => drawPflag(c2, P, f[0], f[1], on, t)) }); });
+    (S.pond || []).forEach(q => { const p = P(q[0] + .5, q[1] + .5, 0), ph = Math.floor(t * 2.5 + q[0] * 2 + q[1]) % 4; dyn.push({ d: q[0] + q[1] + .3, f: c2 => { rect(c2, p[0] - 9 + ph * 4, p[1] - 3 + (ph & 1), 3, 1, '#FFFFFF'); rect(c2, p[0] + 6 - ph * 3, p[1] + 1, 3, 1, R.water[4]);
+      // Glitzern: kurz aufblitzende Sternchen an wechselnden Stellen
+      const g0 = Math.floor(t * 1.6 + hsh(q[0], q[1], 4) * 9); if (hsh(q[0], q[1], g0) > .55) { const gx = p[0] - 12 + Math.floor(hsh(q[0], g0, q[1]) * 24), gy = p[1] - 4 + Math.floor(hsh(g0, q[0], q[1]) * 8); rect(c2, gx - 1, gy, 3, 1, '#FFFFFF'); rect(c2, gx, gy - 1, 1, 3, '#FFFFFF'); } } }); });
     if ((S.pond || []).length) { const q = S.pond[Math.floor(S.pond.length / 2)], dx = Math.sin(t * .5) * .3, dy = Math.cos(t * .4) * .2, p = P(q[0] + .5 + dx, q[1] + .5 + dy, 0), right = Math.cos(t * .5) > 0; dyn.push({ d: q[0] + q[1] + 1 + dx + dy, f: c2 => { rect(c2, p[0] - 3, p[1] - 3, 7, 4, '#FFFFFF'); rect(c2, p[0] + (right ? 3 : -5), p[1] - 5, 3, 3, '#FFFFFF'); rect(c2, p[0] + (right ? 5 : -7), p[1] - 4, 2, 1, R.orange[3]); rect(c2, p[0] + (right ? 4 : -4), p[1] - 5, 1, 1, R.base[0]); rect(c2, p[0] - 4, p[1] + 1, 9, 1, R.water[3]); } }); }
     const qy = sy + 1.5;
     // Gäste bleiben auf dem gepflasterten Stationsplatz (Felder sx..sx+1, Zeile sy+1): Schlange vom Eingangstor zum Bahnsteig, Zuschauer am Rand
     for (let g = 0; g < 5; g++) { const ph = (t * .08 + g / 5) % 1, xx = (sx + 1.92) - ph * .95, yy = qy + (g % 2 ? .14 : -.14) - Math.max(0, (sx + 1.35 - xx)) * 1.1, kid = g % 3 === 0; dyn.push({ d: xx + yy + .3, f: c2 => { const p = P(xx, Math.max(yy, sy + 1.08), 0); guest(c2, p[0], p[1], GCOL[g % GCOL.length], HAIR[g % HAIR.length], Math.floor(t * 4 + g) & 1, false, kid, g, 'b'); } }); }
-    [[sx + .25, sy + 1.82, 0], [sx + .7, sy + 1.88, 1], [sx + 1.55, sy + 1.86, 2]].forEach((q, g) => { dyn.push({ d: q[0] + q[1] + .2, f: c2 => { const p = P(q[0], q[1], 0); guest(c2, p[0], p[1], GCOL[(g + 3) % GCOL.length], HAIR[(g + 1) % HAIR.length], 0, S.cars && Math.sin(t * 6 + g) > 0, g === 1, g + 5, g === 1 ? 'f' : 'b'); } }); });
+    // Zuschauer schlendern am vorderen Rand hin und her, bleiben zwischendurch stehen und jubeln, wenn der Zug fährt
+    for (let g = 0; g < 3 + (S.leute || 0); g++) {
+      const n = 3 + (S.leute || 0), mitte = sx + .2 + 1.65 * (g + .5) / n, u = t * .11 + g * 1.7, w = Math.sin(u * 2 * Math.PI), geh = Math.abs(w) < .8, xx = mitte + Math.max(-.8, Math.min(.8, w)) * .3, yy = sy + 1.82 + (g % 3) * .05, jubel = S.cars && Math.sin(t * 6 + g) > 0;
+      dyn.push({ d: xx + yy + .2, f: c2 => { const p = P(xx, yy, 0); guest(c2, p[0], p[1], GCOL[(g + 3) % GCOL.length], HAIR[(g + 1) % HAIR.length], geh ? Math.floor(t * 4 + g) & 1 : 0, jubel, g % 4 === 1, g + 5, geh ? (Math.cos(u * 2 * Math.PI) > 0 ? 'f' : 'b') : g % 2 ? 'f' : 'b'); } });
+    }
+    // Bauten im eigenen Park und Spaziergänger auf der Promenade (Zeile S.weg)
+    (S.objekte || []).forEach(o => { const p = P(o.i + .5, o.j + .5, 0); dyn.push({ d: o.i + o.j + 1, f: c2 => root.HBP.bild[o.kind](c2, p[0], p[1], t, PRIM) }); });
+    if (S.weg !== undefined) for (let g = 0; g < 6 + (S.leute || 0) * 2; g++) { const hin = g % 2, v = .22 + hsh(g, 3, 1) * .16, l = L.N - .6, s0 = (t * v + hsh(g, 9, 2) * l) % l, xx = .3 + (hin ? s0 : l - s0), yy = S.weg + .22 + hsh(g, 5, 6) * .56; dyn.push({ d: xx + yy, f: c2 => { const p = P(xx, yy, 0); guest(c2, p[0], p[1], GCOL[(g * 3 + 1) % GCOL.length], HAIR[(g * 2) % HAIR.length], Math.floor(t * 5 + g) & 1, false, g % 5 === 2, g, hin ? 'f' : 'b'); } }); }
     const Sm = S.path.S;
     for (let k = 0; k < Sm.length - 1; k++) { const a = Sm[k]; if (a.ty !== 'T' || Sm[k + 1].brk) continue; const on = (Math.floor(t * 9) + k) % 2, cp = P(a.x, a.y, a.z); dyn.push({ d: a.x + a.y + a.z * .012 + .02, f: c2 => { rect(c2, cp[0], cp[1] - 1, 2, 3, on ? R.yellow[3] : R.base[3]); rect(c2, cp[0] + 3, cp[1] - 1, 2, 3, on ? R.base[3] : R.yellow[3]); } }); }
     if (S.cars) S.cars.forEach((cs, ci) => {
-      const q = posAt(S.ridePath, cs), cz = q.z + .08, cp = P(q.x, q.y, q.z); boxes.push([cp[0] - 40, cp[1] - 50, 80, 90]);
+      const q = posAt(S.ridePath, cs), cz = q.z + .08, cp = P(q.x, q.y, q.z);
       if (q.ty === 'W') dyn.push({ d: q.x + q.y + .9, f: c2 => { for (let k = 0; k < 14; k++) { const a = hsh(k, ci, Math.floor(t * 12)) * 6.28, r = 6 + hsh(k, ci + 7, Math.floor(t * 12)) * 12; rect(c2, cp[0] + Math.cos(a) * r, cp[1] - 4 - Math.abs(Math.sin(a)) * r * .9, 2, 2, k % 3 ? '#FFFFFF' : R.water[3]); } } });
       // im Looping nach Blicktiefe (x+y+LK·Höhe im Looping) sortiert, damit vordere Schienen den Wagen auf der Rückseite verdecken
       const lz0 = q.ty === 'L' && run.track[q.pi] ? run.track[q.pi].z0 : null;
@@ -501,11 +593,17 @@
         const b0 = P(q.x + fx * .09 + rr[0] * .1, q.y + fy * .09 + rr[1] * .1, cz + .24), b1 = P(q.x + fx * .09 - rr[0] * .1, q.y + fy * .09 - rr[1] * .1, cz + .24); pl(c2, b0[0], b0[1], b1[0], b1[1], CAR[2], 1);
       } });
     });
+    S.static.decor.forEach(q => dyn.push({ d: q.d, f: c2 => drawDeko(c2, q, t) }));
+    const V = S.view; // sichtbarer Ausschnitt [x0,y0,x1,y1]; Schichten außerhalb werden übersprungen
     dyn.sort((a, b) => a.d - b.d); let di = 0;
-    S.static.slabs.forEach(sl => { while (di < dyn.length && dyn[di].d < sl.d0) { dyn[di].f(c); di++; } c.drawImage(sl.cv, sl.x, sl.y); });
+    S.static.slabs.forEach(sl => { while (di < dyn.length && dyn[di].d < sl.d0) { dyn[di].f(c); di++; } if (!V || (sl.x < V[2] && sl.x + sl.cv.width > V[0] && sl.y < V[3] && sl.y + sl.cv.height > V[1])) c.drawImage(sl.cv, sl.x, sl.y); });
     while (di < dyn.length) { dyn[di].f(c); di++; }
+    if (S.fresh) S.fresh.slabs.forEach(sl => c.drawImage(sl.cv, sl.x, sl.y + S.freshY)); // gerade gebautes Teil setzt auf
+    falter(c, S, P, L.N);
+    lichter(c, L, S, P, sx, sy);
+    HELL = true;
     // Gäste-Reaktion: Sprechblase mit Pixel-Symbol über einem Wagen (S.react = {sym, ci} aus der Oberfläche)
-    if (S.cars && S.react && S.react.sym) { const cs = S.cars[S.react.ci % S.cars.length], q = posAt(S.ridePath, cs), p = P(q.x, q.y, q.z), bob = Math.round(Math.sin(t * 8)); reactBubble(c, p[0] + 6, p[1] - 30 + bob, S.react.sym); boxes.push([p[0] - 10, p[1] - 44, 34, 30]); }
+    if (S.cars && S.react && S.react.sym) { const cs = S.cars[S.react.ci % S.cars.length], q = posAt(S.ridePath, cs), p = P(q.x, q.y, q.z), bob = Math.round(Math.sin(t * 8)); reactBubble(c, p[0] + 6, p[1] - 30 + bob, S.react.sym); }
     if (theme === 'winter') for (let k = 0; k < 60; k++) { const px = (hsh(k, 3, 9) * L.W + t * (7 + (k % 5))) % L.W, py = (hsh(k, 5, 7) * L.H + t * (16 + (k % 7) * 2)) % L.H; rect(c, px, py, 2, 2, '#FFFFFF'); }
     if (S.ghost) {
       const gh = S.ghost, z = (gh.z0 + gh.z1) / 2, i = gh.i, j = gh.j, ok = gh.valid;
@@ -517,15 +615,15 @@
       const m = P(i + .5, j + .5, z);
       if (!ok) { pl(c, m[0] - 6, m[1] - 6, m[0] + 6, m[1] + 6, '#FFFFFF', 3); pl(c, m[0] + 6, m[1] - 6, m[0] - 6, m[1] + 6, '#FFFFFF', 3); }
       else { const ei = gh.i2 !== undefined ? gh.i2 : i, ej = gh.i2 !== undefined ? gh.j2 : j, e = P(ei + .5 + DV[gh.dout][0] * .3, ej + .5 + DV[gh.dout][1] * .3, gh.z1 + .05); rect(c, e[0] - 2, e[1] - 2, 5, 5, '#FFFFFF'); }
-      boxes.push([m[0] - 50, m[1] - 40, 100, 90]);
+     
     }
     if (S.target && S.pulse && Math.sin(t * 7) > 0) { const e = S.target, pts = [P(e.i + .04, e.j + .04, 0), P(e.i + .96, e.j + .04, 0), P(e.i + .96, e.j + .96, 0), P(e.i + .04, e.j + .96, 0)]; for (let k = 0; k < 4; k++) { const p = pts[k], q = pts[(k + 1) % 4]; pl(c, p[0], p[1], q[0], q[1], '#FFFFFF', 2); } }
-    boxes.forEach(b => { const x0 = Math.max(0, Math.round(b[0])), y0 = Math.max(0, Math.round(b[1])), x1 = Math.min(L.W, Math.round(b[0] + b[2])), y1 = Math.min(L.H, Math.round(b[1] + b[3])); if (x1 > x0 && y1 > y0) quantize(c, x1 - x0, y1 - y0, x0, y0); });
+    Q = HELL = false;
   }
   function tileCenter(L, i, j, z) { return proj(L)(i + .5, j + .5, z || 0); }
 
-  function loadStation(json) { return Promise.all(Object.keys(json).map(k => new Promise(res => { const im = new Image(); im.onload = () => { const cv = MK(im.width, im.height); cv.getContext('2d').drawImage(im, 0, 0); json[k].cv = cv; res(); }; im.onerror = res; im.src = json[k].src; }))).then(() => json); }
+  function loadStation(json) { return Promise.all(Object.keys(json).map(k => new Promise(res => { const im = new Image(); im.onload = () => { const cv = MK(im.width, im.height); const c = cv.getContext('2d', { willReadFrequently: true }); c.drawImage(im, 0, 0); quantize(c, cv.width, cv.height); json[k].cv = cv; res(); }; im.onerror = res; im.src = json[k].src; }))).then(() => json); }
   function setPalette(name) { R.grass = name === 'coast' ? R.cgrass : R0.grass; }
-  const api = { setLK: v => { LK = v; }, setCK, setPalette, loadStation, layout, draw, makeStatic, quantize, makeBgArea, cloud, makeGround, makeDecor, buildPath, posAt, tileCenter, proj, GCOL, R, TW, TH, ZH };
+  const api = { setCar: c => { CAR = c; }, setTod, tint, schein, hell, setLK: v => { LK = v; }, setCK, setPalette, loadStation, layout, draw, makeStatic, quantize, makeBgArea, cloud, makeGround, makeDecor, makeDeko, buildPath, posAt, tileCenter, proj, GCOL, R, TW, TH, ZH };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HBR = api;
 })(typeof window !== 'undefined' ? window : globalThis);
